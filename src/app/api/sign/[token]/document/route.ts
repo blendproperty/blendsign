@@ -16,7 +16,7 @@ export async function GET(
     include: { envelope: { include: { org: true, fields: true } } },
   });
 
-  if (!signer || signer.envelope.deletedAt) {
+  if (!signer || signer.envelope.deletedAt || signer.envelope.status === "VOIDED") {
     return NextResponse.json({ error: "Document not found." }, { status: 404 });
   }
 

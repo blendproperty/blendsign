@@ -21,7 +21,7 @@ export default async function SignPage({
     include: { envelope: { include: { org: true } }, fields: true },
   });
 
-  if (!signer) return notFound();
+  if (!signer || signer.envelope.status === "VOIDED") return notFound();
 
   const organisation = signer.envelope.org;
   const completedDocument = isEnvelopeCompleted(signer.envelope);

@@ -1,3 +1,10 @@
+## 2026-12-02 — Close unsigned STOR24 signing requests for scanned agreements
+
+- **Implementation** adds a scoped STOR24 endpoint that closes an unsigned envelope for the matching tenancy. It records the reason and blocks signer submissions, document access and queued invitations for the closed request. The provider and public signing routes use the same lock to protect concurrent signature submission.
+- **Testing** passed the assisted signing regression, including wrong organisation or tenancy, audit rollback, already-signed refusal, repeated close and a concurrent signer submission. Prisma generation, TypeScript and diff checks passed locally. Hosted build and image validation remain in the release checks.
+- **Commit and push** use branch `codex/paper-agreement-close-signing-20261202`. Merge and deployment are pending the standard checks. There is no schema or provider configuration change.
+- **Live production verification** is pending exact deployment and readback. Actual customer agreement upload, provider delivery, staff rehearsal and prior UAT/acceptance gates remain open.
+
 ## 2026-10-28 - Verified Node 22.23.4 rollout (BlendSign)
 
 - Implementation: official Node 22.23.4 Alpine OCI digest pinned. Business/signing/provider behavior, dependency versions, schema, credentials and security/network settings unchanged.
