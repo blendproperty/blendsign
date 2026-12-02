@@ -4,7 +4,7 @@ function createSendSigningLinkHandler({ prisma, sendSigningLinkEmail, fetchImpl 
       where: { id: signerId },
       include: { envelope: { include: { org: true } } },
     });
-    if (!signer) return;
+    if (!signer || signer.envelope.status === "VOIDED") return;
 
     const appDomain = signer.envelope.org.customDomain || env.APP_DOMAIN || "localhost:3000";
     const baseUrl = /^https?:\/\//i.test(appDomain) ? appDomain.replace(/\/$/, "") : `https://${appDomain.replace(/\/$/, "")}`;

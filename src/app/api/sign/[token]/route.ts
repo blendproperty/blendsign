@@ -25,7 +25,7 @@ export async function GET(
     where: { token: params.token },
     include: { envelope: true, fields: true },
   });
-  if (!signer) return NextResponse.json({ error: "not found" }, { status: 404 });
+  if (!signer || signer.envelope.status === "VOIDED") return NextResponse.json({ error: "not found" }, { status: 404 });
 
   if (signer.status === "PENDING") {
     await prisma.signer.update({
@@ -59,7 +59,7 @@ export async function POST(
     where: { token: params.token },
     include: { envelope: { include: { signers: true } } },
   });
-  if (!signer) return NextResponse.json({ error: "not found" }, { status: 404 });
+  if (!signer || signer.envelope.status === "VOIDED") return NextResponse.json({ error: "not found" }, { status: 404 });
   if (signer.status === "SIGNED") {
     return NextResponse.json({ error: "already signed" }, { status: 409 });
   }
@@ -103,27 +103,20 @@ export async function POST(
     return NextResponse.json({ error: "Matching PDF fields must contain the same value." }, { status: 400 });
   }
 
-  await Promise.all(
-    normalisedFields.map((f) =>
-      prisma.field.update({ where: { id: f.fieldId }, data: { value: f.value } })
-    )
-  );
-
-  await prisma.signer.update({
-    where: { id: signer.id },
-    data: { status: "SIGNED", signedAt: new Date() },
+  const signed = await prisma.$transaction(async tx => {
+    // The paper-agreement closeout takes the same lock before checking for signatures.
+    await tx.$queryRaw`SELECT "id" FROM "Envelope" WHERE "id" = ${signer.envelopeId} FOR UPDATE`;
+    const current = await tx.signer.findUnique({ where: { id: signer.id }, include: { envelope: true } });
+    if (!current || current.token !== params.token || current.status === "SIGNED" || current.envelope.status === "VOIDED") return false;
+    await Promise.all(normalisedFields.map(field => tx.field.update({ where: { id: field.fieldId }, data: { value: field.value } })));
+    await tx.signer.update({ where: { id: signer.id }, data: { status: "SIGNED", signedAt: new Date() } });
+    await tx.auditEvent.create({ data: {
+      envelopeId: signer.envelopeId, signerId: signer.id, eventType: "signed", ip: clientIp(req),
+      userAgent: req.headers.get("user-agent") || undefined, metadata: { consent: true },
+    } });
+    return true;
   });
-
-  await prisma.auditEvent.create({
-    data: {
-      envelopeId: signer.envelopeId,
-      signerId: signer.id,
-      eventType: "signed",
-      ip: clientIp(req),
-      userAgent: req.headers.get("user-agent") || undefined,
-      metadata: { consent: true },
-    },
-  });
+  if (!signed) return NextResponse.json({ error: "This signing request is closed or already signed." }, { status: 409 });
   await enqueueWebhookEvent(signer.envelopeId, "envelope.signed");
 
   let allSigners = await prisma.signer.findMany({

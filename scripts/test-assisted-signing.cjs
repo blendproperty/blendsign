@@ -40,5 +40,42 @@ function load(path, mocks) {
   record.status='COMPLETED'; assert.ok((await GET(request,params)).data.signers.every(s=>!s.signingUrl));
   for (const state of ['VOIDED','EXPIRED','DECLINED']) {record.status=state; assert.equal((await GET(request,params)).status,409);}
   record.status='SENT'; record.expiresAt=new Date(0); assert.equal((await GET(request,params)).status,409);
+  let retired, retained, audited = 0, failAudit = false, status = "SENT";
+  const TX = {$queryRaw: async (_sql, id, org, ref) => (id === 'envelope' && org === 'org' && ref === 'tenancy') ? [{id}] : [],
+    envelope: {findUniqueOrThrow: async () => ({status, signedKey:null, signers:retained ? [{id:'signed'}] : []}), update: async ({data}) => {status=data.status;}},
+    auditEvent: {create: async () => {if(failAudit)throw Error('audit failed'); audited++;}},
+  };
+  const confirm = load('src/app/api/v1/envelopes/[id]/paper-agreement/route.ts', {
+    'next/server': {NextResponse:{json:(data,o={})=>({data,status:o.status??200})}},
+    '@/lib/apiAuth': {authenticateApiKey: async () => key},
+    '@/lib/prisma': {prisma:{$transaction:async fn=>{const prior=status;try{return await fn(TX);}catch(e){status=prior;throw e;}}}},
+  }).POST;
+  const paper = (tenancyId='tenancy') => confirm({...request,json:async()=>({tenancyId})},params);
+  key=null; assert.equal((await paper()).status,401);
+  key={orgId:'other'}; assert.equal((await paper()).status,404);
+  key={orgId:'org'}; assert.equal((await paper('other-tenancy')).status,404);
+  retained=true; assert.equal((await paper()).status,409); retained=false;
+  failAudit=true; await assert.rejects(paper(),/audit failed/); assert.equal(status,"SENT");
+  failAudit=false; retired=await paper(); assert.equal(retired.data.status,"VOIDED"); assert.equal(audited,1);
+  assert.equal((await paper()).data.status,"VOIDED"); assert.equal(audited,1);
+
+  let signerReads=0, writes=0, recheckState='VOIDED';
+  const signer={id:'signer',token:'token',status:'VIEWED',envelopeId:'envelope',envelope:{status:'SENT',signers:[]}};
+  const tokenRoute = load('src/app/api/sign/[token]/route.ts', {
+    'next/server': {NextResponse:{json:(data,o={})=>({data,status:o.status??200})}},
+    '@/lib/prisma': {prisma:{
+      signer:{findUnique:async()=>{signerReads++;return signer;}},
+      field:{findMany:async()=>[]},
+      $transaction:async fn=>fn({$queryRaw:async()=>[{id:'envelope'}],signer:{findUnique:async()=>({...signer,envelope:{status:recheckState}}),update:async()=>{writes++;}}}),
+    }},
+    '@/lib/queue': {}, '@/lib/authorisedSigning': {}, '@/lib/signingFieldPolicy': {}, '@/lib/clientIp': {},
+  });
+  const signReq = {...request,json:async()=>({consent:true,fields:[]})}, signParams={params:{token:'token'}};
+  assert.equal((await tokenRoute.POST(signReq,signParams)).status,409);
+  signer.envelope.status='VOIDED';
+  assert.equal((await tokenRoute.GET(signReq,signParams)).status,404);
+  assert.equal((await tokenRoute.POST(signReq,signParams)).status,404);
+  assert.equal(signerReads,3); assert.equal(writes,0);
+  console.log('Paper closeout scope, audit rollback, signature refusal and closed-link submission guards passed.');
   console.log('Assisted delivery, default email delivery, webhook continuity, authentication, organisation scope, signer order, auto-sign exclusion, completed and expired/voided sessions passed.');
 })().catch(error => { console.error(error); process.exitCode=1; });
