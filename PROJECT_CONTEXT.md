@@ -1,3 +1,11 @@
+## 2026-12-02 — STOR24 paper agreement closeout released
+
+- **Implementation** adds the scoped closeout for an unsigned STOR24 envelope belonging to the same tenancy and protects the signature, signer PDF and invitation paths after closure.
+- **Testing** passed the assisted-signing regression, Prisma generation, TypeScript and the production build. The local built HTTP service with isolated PostgreSQL confirmed wrong organisation and tenancy rejection, preservation of an electronically signed envelope, repeat closeout and closed signer routes. PR checks passed in run 46853394985. Exact-main checks passed in run 46853876850.
+- **Commit and push** published candidate `dca4f816bb8209289891d3a100b8a465857dbd7c`. **Merge** squash-merged PR #20 as `65cee4266c6861d3b61d0099ec091ad7e0774a85`.
+- **Deployment and configuration** used the production workflow at exact merged source. Run 46854567513 succeeded. Application and worker were rebuilt and restarted. No schema or integration setting was added.
+- **Live production verification** read back HTTP 200 from the public login and the expected HTTP 401 from the new endpoint without authentication. The route check used a synthetic path identifier and did not modify a live envelope. STOR24 portal rollout is tracked in PR #955. Real paper uploads, delivery, staff rehearsal and prior UAT/acceptance gates remain open.
+
 ## 2026-12-02 — Close unsigned STOR24 signing requests for scanned agreements
 
 - **Implementation** adds a scoped STOR24 endpoint that closes an unsigned envelope for the matching tenancy. It records the reason and blocks signer submissions, document access and queued invitations for the closed request. The provider and public signing routes use the same lock to protect concurrent signature submission.
