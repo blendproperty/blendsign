@@ -2,10 +2,10 @@
 
 - **Implementation.** The existing authenticated STOR24 closeout accepts a draft cancellation purpose. The same exact organisation, tenancy and envelope guards apply. Signed evidence blocks closure; successful closure records a specific audit reason and invalidates signer access. Repeating a completed closure is safe.
 - **Testing.** Assisted-signing and cancellation fixtures passed for scope isolation, signature refusal, audit rollback, idempotency and closed signer routes. TypeScript and the Windows production compile passed. Windows could not create the standalone dependency symlink from the junction-backed dependency tree; Linux image verification is pending.
-- **Commit and push.** Candidate on `codex/unsigned-tenancy-cancellation`.
-- **Merge.** Pending protected review and checks.
-- **Deployment and configuration.** Pending. No migration or credential change. Release before the companion STOR24 portal cancellation.
-- **Live production verification.** Pending. No real signing envelope was closed during testing. Staff and provider acceptance remain open.
+- **Commit and push.** Candidate `0303447072f55aaa10e84b4b39ae927966c25195` was pushed for [PR #22](https://github.com/blendproperty/blendsign/pull/22) and passed hosted CI.
+- **Merge.** PR #22 squash-merged as `36b1d853a869c795678148b0ff427dc9c966f490`; the merged tree matched the tested revision and [exact-main CI](https://github.com/blendproperty/blendsign/actions/runs/48270746473) passed.
+- **Deployment and configuration.** [Production deployment](https://github.com/blendproperty/blendsign/actions/runs/48271564919) of the exact merged revision succeeded. No migration or credential change was introduced. The companion STOR24 portal release follows.
+- **Live production verification.** On 9 December, public login returned HTTP 200 and a synthetic closeout without authentication returned the expected HTTP 401. The exact deployed revision was verified against the workflow. No real signing envelope was closed during this check. Live staff cancellation and portal acceptance remain open.
 
 ## 2026-12-02 — STOR24 paper agreement closeout released
 
