@@ -40,10 +40,10 @@ function load(path, mocks) {
   record.status='COMPLETED'; assert.ok((await GET(request,params)).data.signers.every(s=>!s.signingUrl));
   for (const state of ['VOIDED','EXPIRED','DECLINED']) {record.status=state; assert.equal((await GET(request,params)).status,409);}
   record.status='SENT'; record.expiresAt=new Date(0); assert.equal((await GET(request,params)).status,409);
-  let retired, retained, audited = 0, failAudit = false, status = "SENT";
+  let retired, retained, lastAudit, audited = 0, failAudit = false, status = "SENT";
   const TX = {$queryRaw: async (_sql, id, org, ref) => (id === 'envelope' && org === 'org' && ref === 'tenancy') ? [{id}] : [],
     envelope: {findUniqueOrThrow: async () => ({status, signedKey:null, signers:retained ? [{id:'signed'}] : []}), update: async ({data}) => {status=data.status;}},
-    auditEvent: {create: async () => {if(failAudit)throw Error('audit failed'); audited++;}},
+    auditEvent: {create: async ({data}) => {if(failAudit)throw Error('audit failed'); lastAudit=data; audited++;}},
   };
   const confirm = load('src/app/api/v1/envelopes/[id]/paper-agreement/route.ts', {
     'next/server': {NextResponse:{json:(data,o={})=>({data,status:o.status??200})}},
@@ -58,6 +58,12 @@ function load(path, mocks) {
   failAudit=true; await assert.rejects(paper(),/audit failed/); assert.equal(status,"SENT");
   failAudit=false; retired=await paper(); assert.equal(retired.data.status,"VOIDED"); assert.equal(audited,1);
   assert.equal((await paper()).data.status,"VOIDED"); assert.equal(audited,1);
+  assert.equal(lastAudit.eventType, "voided_for_signed_paper_agreement");
+  const cancelDraft = () => confirm({...request,json:async()=>({tenancyId:"tenancy",purpose:"CANCEL_DRAFT"})},params);
+  status = "SENT"; retained=true; assert.equal((await cancelDraft()).status,409); assert.equal(status,"SENT");
+  retained=false; assert.equal((await cancelDraft()).data.status,"VOIDED");
+  assert.equal(lastAudit.eventType, "voided_for_abandoned_stor24_draft");
+  assert.equal((await cancelDraft()).data.status,"VOIDED"); assert.equal(audited,2);
 
   let signerReads=0, writes=0, recheckState='VOIDED';
   const signer={id:'signer',token:'token',status:'VIEWED',envelopeId:'envelope',envelope:{status:'SENT',signers:[]}};
