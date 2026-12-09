@@ -1,3 +1,12 @@
+## 2026-12-09 — Verify unsigned closeout for a live STOR24 draft
+
+- **Implementation.** On owner instruction, the STOR24 production closeout requested cancellation of the matched unsigned BlendSign rental agreement for Midpoint Unit 016 using the existing draft cancellation purpose.
+- **Testing.** The production preflight confirmed the exact draft and unsigned agreement. BlendSign returned the matched envelope as VOIDED on the first request and again on the corrected STOR24 retry. Repeated confirmation allowed STOR24 to complete the unit release after its first database transaction rolled back.
+- **Commit and push.** This documentation-only record is on `codex/unit016-release-evidence`.
+- **Merge.** Evidence is pending merge to main.
+- **Deployment and configuration.** The closeout used the deployed endpoint from PR #22. There was no additional deployment, migration or configuration change.
+- **Live production verification.** The live API returned the matched envelope in VOIDED status. The companion STOR24 transaction verified the agreement and draft cancelled, and the live inventory showed Unit 016 Available. Broader staff acceptance of the general STOR24 workflow remains open.
+
 ## 2026-12-09 — Close unsigned envelopes for abandoned STOR24 drafts
 
 - **Implementation.** The existing authenticated STOR24 closeout accepts a draft cancellation purpose. The same exact organisation, tenancy and envelope guards apply. Signed evidence blocks closure; successful closure records a specific audit reason and invalidates signer access. Repeating a completed closure is safe.
