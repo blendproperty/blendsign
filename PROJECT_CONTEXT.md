@@ -1,3 +1,12 @@
+## 2026-12-09 — Close unsigned envelopes for abandoned STOR24 drafts
+
+- **Implementation.** The existing authenticated STOR24 closeout accepts a draft cancellation purpose. The same exact organisation, tenancy and envelope guards apply. Signed evidence blocks closure; successful closure records a specific audit reason and invalidates signer access. Repeating a completed closure is safe.
+- **Testing.** Assisted-signing and cancellation fixtures passed for scope isolation, signature refusal, audit rollback, idempotency and closed signer routes. TypeScript and the Windows production compile passed. Windows could not create the standalone dependency symlink from the junction-backed dependency tree; Linux image verification is pending.
+- **Commit and push.** Candidate on `codex/unsigned-tenancy-cancellation`.
+- **Merge.** Pending protected review and checks.
+- **Deployment and configuration.** Pending. No migration or credential change. Release before the companion STOR24 portal cancellation.
+- **Live production verification.** Pending. No real signing envelope was closed during testing. Staff and provider acceptance remain open.
+
 ## 2026-12-02 — STOR24 paper agreement closeout released
 
 - **Implementation** adds the scoped closeout for an unsigned STOR24 envelope belonging to the same tenancy and protects the signature, signer PDF and invitation paths after closure.
